@@ -1,12 +1,14 @@
 """Final test run of the frozen direction model.
 
 The model and its settings are fixed in FROZEN. It is trained once on all data
-up to VAL_END and predicts every day after it (the test period). The test
-period is scored a single time: once the results file exists, the script
-refuses to run again unless --force is given.
+up to VAL_END and predicts every day after it (the test period). The fitted
+model is saved so predict.py can use it without retraining. The test period is
+scored a single time: once the results file exists, the script refuses to run
+again unless --force is given.
 
 Run from the repo folder:
     python src/models/final_test.py --source paid
+    python src/models/final_test.py --source paid --force --log   (reproduce, and log it)
 """
 import argparse
 import json
@@ -20,7 +22,9 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import sources  # noqa: E402
 import walk_forward as wf  # noqa: E402
-from direction import LABEL, ROOT, SEED, TRAIN_END, VAL_END, log_experiment  # noqa: E402
+from direction import (LABEL, ROOT, SEED, TRAIN_END, VAL_END, add_log_arg,  # noqa: E402
+                       log_experiment, set_logging)
+from predict import model_path, predict, save_model  # noqa: E402
 
 FROZEN = {
     "model": "logistic_regression",
@@ -100,16 +104,24 @@ def main(source: str, force: bool):
     eval_start = pd.Timestamp(TRAIN_END) + pd.Timedelta(days=1)
     C = wf.tune_logistic_C(df, cols, eval_start)
     model, calibrator = fit_frozen(dev, cols, C)
+    bundle = {"model": model, "calibrator": calibrator, "columns": cols, "C": C,
+              "version": MODEL_VERSION, "source": source, "frozen": FROZEN,
+              "trained_from": str(dev["date"].min().date()), "trained_until": VAL_END}
+    saved = save_model(bundle, model_path(source))
     prob_raw = model.predict_proba(test[cols])[:, 1]
-    prob_cal = calibrator.transform(prob_raw)
+    prob_cal = predict(bundle, test)["prob_up"].to_numpy()
 
     table = score_test(dev, test, prob_cal, prob_raw)
     pairs = by_pair(test, prob_cal)
     start, end = test["date"].min().date(), test["date"].max().date()
+    n_train = int((dev["date"] < eval_start).sum())
     print(f"Frozen model  : {FROZEN['model']}, C = {C} (tuned on data before "
           f"{eval_start.date()}), trained on {dev['date'].min().date()} to {VAL_END}")
     print(f"Inputs        : {len(cols)} columns")
-    print(f"Test period   : {start} to {end}, {len(test)} rows, scored once\n")
+    print(f"Rows          : training {n_train}, evaluation {len(dev) - n_train}, "
+          f"test {len(test)}")
+    print(f"Test period   : {start} to {end}, scored once")
+    print(f"Model saved   : {saved.relative_to(ROOT)}\n")
     print(table.to_string(), "\n")
     print(pairs.to_string(index=False), "\n")
 
@@ -147,5 +159,6 @@ if __name__ == "__main__":
     ap = sources.add_source_arg(argparse.ArgumentParser())
     ap.add_argument("--force", action="store_true",
                     help="overwrite an existing final run (reproduce only)")
-    a = ap.parse_args()
+    a = add_log_arg(ap).parse_args()
+    set_logging(a.log)
     main(a.source, a.force)

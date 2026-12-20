@@ -1,7 +1,8 @@
 """Next-day direction model.
 
 Splits the data by time, scores naive baselines, trains logistic regression
-and a random forest, logs each run and exports the predicted probabilities.
+and a random forest and exports the predicted probabilities. With --log the run
+is also added to reports/experiment_log.csv and the results table is saved.
 
 Run from the repo folder:
     python src/models/direction.py
@@ -122,7 +123,34 @@ def build_models() -> dict:
 
 
 # ------------------------------------------------------ experiment log
+# Off by default, so a normal build leaves the committed report files alone.
+_LOGGING = False
+
+
+def set_logging(on: bool):
+    global _LOGGING
+    _LOGGING = bool(on)
+
+
+def add_log_arg(parser):
+    parser.add_argument("--log", action="store_true",
+                        help="add this run to reports/experiment_log.csv and save "
+                             "the results table in reports/")
+    return parser
+
+
+def save_report(table: pd.DataFrame, path: Path, **kwargs):
+    """Write a results table to reports/ only when logging is on."""
+    if not _LOGGING:
+        print(f"Not saved: {Path(path).name} (add --log to save it)")
+        return
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    table.to_csv(path, **kwargs)
+
+
 def log_experiment(row: dict):
+    if not _LOGGING:
+        return
     LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
     new = pd.DataFrame([row])
     if LOG_PATH.exists():
@@ -221,8 +249,7 @@ def main(features_path: Path, train_end: str, val_end: str, label: str = ""):
                     index=feature_cols).sort_values(ascending=False)
     print("Random forest feature importance:")
     print(imp.round(3).to_string())
-    table_path.parent.mkdir(parents=True, exist_ok=True)
-    table.to_csv(table_path)
+    save_report(table, table_path)
 
 
 if __name__ == "__main__":
@@ -231,5 +258,6 @@ if __name__ == "__main__":
     ap.add_argument("--train-end", default=TRAIN_END)
     ap.add_argument("--val-end", default=VAL_END)
     ap.add_argument("--label", default="", help="data source tag, e.g. paid")
-    a = ap.parse_args()
+    a = add_log_arg(ap).parse_args()
+    set_logging(a.log)
     main(Path(a.features), a.train_end, a.val_end, a.label)

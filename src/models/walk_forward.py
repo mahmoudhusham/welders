@@ -8,6 +8,7 @@ data up to VAL_END is used; the test period is never read.
 Run from the repo folder:
     python src/models/walk_forward.py --regimes data/clean/regimes_v0.csv
     python src/models/walk_forward.py --models logistic_regression,lightgbm
+Add --log to save the results table and add the run to the experiment log.
 """
 import argparse
 import json
@@ -26,8 +27,8 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 from direction import (LABEL, ROOT, SEED, TRAIN_END, VAL_END, baseline_predictions,
-                       load_features, log_experiment, pick_features,
-                       yesterday_direction)
+                       add_log_arg, load_features, log_experiment, pick_features,
+                       save_report, set_logging, yesterday_direction)
 
 try:
     from lightgbm import LGBMClassifier
@@ -327,7 +328,7 @@ def main(features_path, regimes_path, hourly_path, sentiment_path, train_end,
 
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     PRED_DIR.mkdir(parents=True, exist_ok=True)
-    table.to_csv(REPORTS_DIR / f"walk_forward_results{suffix}.csv")
+    save_report(table, REPORTS_DIR / f"walk_forward_results{suffix}.csv")
 
     out = results[best][["date", "pair"]].copy()
     out["prob_up"] = results[best]["prob_cal"].round(4)
@@ -350,7 +351,8 @@ if __name__ == "__main__":
     ap.add_argument("--step-months", type=int, default=6)
     ap.add_argument("--label", default="")
     ap.add_argument("--models", default="", help="comma list, default all")
-    a = ap.parse_args()
+    a = add_log_arg(ap).parse_args()
+    set_logging(a.log)
     opt = lambda p: Path(p) if p else None
     main(Path(a.features), opt(a.regimes), opt(a.hourly), opt(a.sentiment),
          a.train_end, a.val_end, a.step_months, a.label,

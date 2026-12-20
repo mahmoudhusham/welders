@@ -10,7 +10,7 @@ the data licence is not confirmed; only the summary numbers are copied here.
 
 | Period | Dates | Rows | Use |
 |---|---|---|---|
-| Training | 2005-10-07 to 2019-12-31 | | tuning, walk-forward training |
+| Training | 2005-10-07 to 2019-12-31 | 11,091 | tuning, walk-forward training |
 | Evaluation | 2020-01-01 to 2022-12-31 | 2,337 | walk-forward, ablation, model choice |
 | Test | 2023-01-02 to 2026-11-16 | 3,015 | scored once with the frozen model |
 
@@ -70,6 +70,7 @@ read and are written in `FROZEN` at the top of `src/models/final_test.py`:
 | Calibration | sigmoid fitted on the latest 20% of the training dates; a zero or negative slope returns the share of UP days |
 | Training data | everything up to 2022-12-31 |
 | Version | v3.0 |
+| Saved model | `data/paid/models/direction_v3.0.joblib`, loaded by `predict.py` |
 
 ## 4. Test period (2023-01-02 to 2026-11-16, run once)
 
@@ -119,6 +120,19 @@ calibration slope returns the UP share was added in Sprint 2 so that noise could
 not flip the model. In the final run it made every prediction the same. The
 rule was kept as frozen and not changed after the test results were seen.
 
+**Saved model and predict().** `final_test.py` saves the fitted model, its
+calibrator and its input columns in one file. `src/models/predict.py` loads it
+and gives `prob_up` for any rows (by default the latest day of each pair)
+without retraining. Its predictions for the test period are identical to
+`predictions_final_paid.csv`. The file is under `data/paid/`, so it stays out
+of git with the paid data.
+
+**Builds rewrote the report files.** Every model script used to add rows to
+`reports/experiment_log.csv` and overwrite its results table each time it ran,
+including inside `build_all.py`. Now they only do this with `--log`. A normal
+build leaves the committed reports unchanged; predictions files are still
+written, because the signal step needs them.
+
 **The test period is longer on paid data.** It ends on 2026-11-16, the last day
 with a next-day label in the paid files, so it has 3,015 rows (yfinance: 2,982).
 
@@ -135,8 +149,11 @@ with a next-day label in the paid files, so it has 3,015 rows (yfinance: 2,982).
 
 | File | Content |
 |---|---|
-| `src/models/final_test.py` | frozen model, single run on the test period |
+| `src/models/final_test.py` | frozen model, single run on the test period, saves the model |
+| `src/models/predict.py` | loads the saved model; `predict()` and a command for the latest day |
+| `data/paid/models/direction_v3.0.joblib` | the fitted frozen model (not in git) |
 | `tests/test_final_test.py` | 5 tests: split, no test rows in training, baselines on the same rows, pairs, refuses a second run |
+| `tests/test_predict.py` | 4 tests: saved model gives the same predictions, bad inputs refused, wrong file refused, nothing written without `--log` |
 | `predictions/predictions_final_paid.csv` | `date, pair, prob_up, model_version` for 2023-01-02 to 2026-11-16 (not in git) |
 | `reports/final_test_results_paid.csv`, `reports/final_test_by_pair_paid.csv` | test-period scores (not in git) |
 | `reports/walk_forward_results_paid.csv`, `reports/ablation_*_paid.csv` | evaluation-period scores on paid data (not in git) |
@@ -145,9 +162,10 @@ with a next-day label in the paid files, so it has 3,015 rows (yfinance: 2,982).
 
 ```
 python src/build_all.py --source paid --signals
-python src/models/ablation.py --model logistic_regression --features data/paid/clean/features_v2.parquet --regimes data/paid/clean/regimes_v0.csv --hourly data/paid/clean/features_hourly_v2.parquet --label paid
-python src/models/ablation.py --model lightgbm --features data/paid/clean/features_v2.parquet --regimes data/paid/clean/regimes_v0.csv --hourly data/paid/clean/features_hourly_v2.parquet --label paid
+python src/models/ablation.py --model logistic_regression --features data/paid/clean/features_v2.parquet --regimes data/paid/clean/regimes_v0.csv --hourly data/paid/clean/features_hourly_v2.parquet --label paid --log
+python src/models/ablation.py --model lightgbm --features data/paid/clean/features_v2.parquet --regimes data/paid/clean/regimes_v0.csv --hourly data/paid/clean/features_hourly_v2.parquet --label paid --log
 python src/models/final_test.py --source paid
+python src/models/predict.py --source paid
 python src/signals.py --source paid --predictions predictions/predictions_final_paid.csv
 python -m pytest
 ```

@@ -15,7 +15,8 @@ from pathlib import Path
 
 import pandas as pd
 
-from direction import LABEL, TRAIN_END, VAL_END, log_experiment
+from direction import (LABEL, TRAIN_END, VAL_END, add_log_arg, log_experiment,
+                       save_report, set_logging)
 import walk_forward as wf
 
 # Column-name prefixes that define each group of inputs
@@ -104,8 +105,7 @@ def main(features_path, regimes_path, hourly_path, sentiment_path, train_end,
                         "val_accuracy": r["accuracy"],
                         "val_balanced_acc": r["balanced_acc"],
                         "val_auc": r["auc"], "val_log_loss": r["log_loss"]})
-    wf.REPORTS_DIR.mkdir(parents=True, exist_ok=True)
-    table.to_csv(wf.REPORTS_DIR / f"ablation_{model_name}{suffix}.csv")
+    save_report(table, wf.REPORTS_DIR / f"ablation_{model_name}{suffix}.csv")
 
 
 if __name__ == "__main__":
@@ -122,7 +122,8 @@ if __name__ == "__main__":
                     else "hist_gradient_boosting")
     ap.add_argument("--group", action="append", default=[],
                     help="name=prefix1,prefix2 (adds or replaces a group)")
-    a = ap.parse_args()
+    a = add_log_arg(ap).parse_args()
+    set_logging(a.log)
     groups = {k: list(v) for k, v in GROUPS.items()}
     for g in a.group:
         n, _, pre = g.partition("=")
