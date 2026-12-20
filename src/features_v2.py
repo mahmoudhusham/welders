@@ -1,5 +1,9 @@
 """Features v2: prices + events -> features_v2.parquet, hourly -> features_hourly_v2.parquet.
 
+Also writes features_latest.parquet: the newest day of each pair, which has no
+label yet. It is kept out of features_v2.parquet so that nothing is ever trained
+or scored on it; only src/models/predict.py reads it.
+
 Timing rule (see reports/data_validation_v2.md): on row D we may use
   - closes up to and including D,
   - high and low only up to D-1 (since 2010 Yahoo records day D's high/low
@@ -118,7 +122,8 @@ def event_features(rows, events):
 
 
 # ---------------------------------------------------------------- build
-def build_features_v2(prices, events):
+def features_and_label(prices, events):
+    """Every day of every pair, not filtered. next_day_up is NaN on the newest day."""
     prices = prices.sort_values(["pair", "date"])
     parts = []
     for _, one_pair in prices.groupby("pair"):
@@ -127,13 +132,26 @@ def build_features_v2(prices, events):
         parts.append(out)
     feats = pd.concat(parts, ignore_index=True)
     feats = feats.merge(cross_pair_features(prices), on="date", how="left")
-    feats = feats.merge(event_features(feats, events), on=["date", "pair"], how="left")
+    return feats.merge(event_features(feats, events), on=["date", "pair"], how="left")
+
+
+def build_features_v2(prices, events):
+    feats = features_and_label(prices, events)
     # Drops: warm-up rows (200-day average), the last row of each pair (no label),
     # and the few dates where another pair has no price (no cross-pair return).
     feats = feats.dropna(subset=FEATURE_COLS + ["next_day_up"])
     feats["next_day_up"] = feats["next_day_up"].astype(int)
     cols = ["date", "pair"] + FEATURE_COLS + ["next_day_up"]
     return feats[cols].sort_values(["pair", "date"]).reset_index(drop=True)
+
+
+def build_latest(prices, events, hourly, close_hour, tz):
+    """Features of each pair's newest day: v2 and hourly columns, and no label."""
+    feats = features_and_label(prices, events)
+    feats = feats[feats["next_day_up"].isna()].dropna(subset=FEATURE_COLS)
+    feats = feats[["date", "pair"] + FEATURE_COLS]
+    hf = hourly_features(hourly, feats[["date", "pair"]], close_hour, tz)
+    return feats.merge(hf, on=["date", "pair"], how="left").reset_index(drop=True)
 
 
 # --------------------------------------------------------------- hourly
@@ -185,3 +203,7 @@ if __name__ == "__main__":
     hf.to_parquet(sources.clean_path(source, "features_hourly_v2.parquet"), index=False)
     print("features_hourly_v2 rows:", len(hf))
     print(hf.groupby("pair")["date"].agg(["min", "max", "count"]))
+
+    latest = build_latest(prices, events, hourly, cfg["close_hour"], cfg["close_tz"])
+    latest.to_parquet(sources.clean_path(source, "features_latest.parquet"), index=False)
+    print("features_latest:", latest[["date", "pair"]].to_string(index=False, header=False))

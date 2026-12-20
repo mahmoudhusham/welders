@@ -74,6 +74,14 @@ The model scripts only add to `reports/experiment_log.csv` and save their
 result tables when run with `--log`, so `build_all.py` leaves the committed
 reports unchanged.
 
+**Signals for the newest day** (paid data, after `build_all.py --source paid --signals`):
+
+```powershell
+python src/models/predict.py --source paid --out predictions/latest_paid.csv
+python src/signals.py --source paid --vol-filter --predictions predictions/latest_paid.csv --out data/paid/signals/latest
+python src/mock_bot.py data/paid/signals/latest/signals.json
+```
+
 Always backtest with `--start 2020-01-01`: earlier predictions are on the
 model's own training data and look better than they are.
 

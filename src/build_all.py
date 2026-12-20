@@ -69,18 +69,20 @@ def signal_steps(source):
 # The frozen direction model, scored once on the test period (2023 on, paid data only).
 FINAL_PREDICTIONS = "predictions/predictions_final_paid.csv"
 FINAL_RESULTS = "reports/final_test_results_paid.csv"
+FINAL_MODEL = "data/paid/models/direction_v3.0.joblib"   # read by src/models/predict.py
 
 
 def final_model_steps():
     """The final signals come from the frozen model's test-period predictions.
 
     final_test.py refuses a second run once its results file exists, so that
-    the test period cannot be used for tuning. So: predictions already here ->
-    reuse them; results here but predictions missing -> reproduce the SAME
-    frozen run (--force, nothing is changed or tuned); neither -> first run.
+    the test period cannot be used for tuning. So: predictions AND the saved
+    model already here -> reuse them; results here but one of those missing ->
+    reproduce the SAME frozen run (--force, nothing is changed or tuned);
+    no results -> first run.
     """
     name = "final direction model   -> " + Path(FINAL_PREDICTIONS).name
-    if (ROOT / FINAL_PREDICTIONS).exists():
+    if (ROOT / FINAL_PREDICTIONS).exists() and (ROOT / FINAL_MODEL).exists():
         print(f"skip    {name}  (already made; the test period is scored once)")
         return []
     args = ["src/models/final_test.py", "--source", "paid"]

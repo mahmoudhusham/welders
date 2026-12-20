@@ -163,6 +163,14 @@ to two years.
 
 Only hourly bars that ended by 00:00 London on day D are used.
 
+### features_latest.parquet (Sprint 3, NEW)
+
+Location: `data/clean/` and `data/paid/clean/`. Built by `python src/features_v2.py`.
+3 rows: the newest day of each pair, with the v2 and hourly columns above and
+**no label**, because the next close is not known yet. Kept out of
+`features_v2.parquet` so it is never trained or scored on. Only
+`src/models/predict.py` reads it.
+
 ### features_v3.parquet (Sprint 3, NEW)
 
 Location: `data/clean/features_v3.parquet`. Built by `python src/features_v3.py`.

@@ -72,13 +72,24 @@ def predict(bundle: dict, frame: pd.DataFrame) -> pd.DataFrame:
 
 def load_inputs(source: str) -> pd.DataFrame:
     """Features, regimes and (paid) hourly features for every day, including the
-    latest one, which has no next-day label yet."""
+    newest one. That day has no next-day label yet, so it is not in features_v2
+    and comes from features_latest.parquet (which already has the hourly columns)."""
     clean = ROOT / sources.get(source)["clean"]
     df = load_features(clean / "features_v2.parquet")
     df = wf.add_regimes(df, clean / "regimes_v0.csv")
     if source == "paid":
         df = wf.add_table(df, clean / "features_hourly_v2.parquet", "2100-01-01")
-    return df
+    latest_path = clean / "features_latest.parquet"
+    if not latest_path.exists():
+        print(f"warning: no {latest_path.name}, so the newest day is missing. "
+              f"Run: python src/features_v2.py --source {source}")
+        return df
+    latest = pd.read_parquet(latest_path)
+    latest.columns = [c.lower() for c in latest.columns]
+    latest = wf.add_regimes(latest, clean / "regimes_v0.csv")
+    df = pd.concat([df, latest], ignore_index=True)
+    return (df.drop_duplicates(["date", "pair"], keep="first")
+              .sort_values(["pair", "date"]).reset_index(drop=True))
 
 
 if __name__ == "__main__":
