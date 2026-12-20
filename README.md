@@ -14,8 +14,8 @@ paid or yfinance prices -> clean + features + event flags -> direction model --\
                                                           -> regime detector ---+-> signal generator -> signals file -> (mock) bot
 ```
 
-| Part                                  | Owner   |
-|---------------------------------------|---------|
+| Part                                   | Owner   |
+| -------------------------------------- | ------- |
 | Data pipeline, features, signal export | Mahmoud |
 | Direction models                       | Khatab  |
 | Regime detection, backtesting          | Kur     |
@@ -38,36 +38,36 @@ activate with `source .venv/bin/activate` instead.
 
 ## Where files live
 
-| Folder        | Contents                                                    |
-|---------------|-------------------------------------------------------------|
-| `data/raw/`   | yfinance prices and the economic calendar as downloaded.     |
-| `data/clean/` | Files built from yfinance: prices, events, features, regimes. |
-| `data/paid/`  | The paid data and everything built from it. **Not in git.**  |
-| `predictions/`| Khatab's model outputs.                                      |
-| `signals/`    | The signals file (yfinance). Paid: `data/paid/signals/`.      |
-| `src/`        | Pipeline code.                                              |
-| `tests/`      | pytest tests.                                               |
-| `reports/`, `docs/` | Data dictionary, validation reports, data card, schemas. |
+| Folder              | Contents                                                      |
+| ------------------- | ------------------------------------------------------------- |
+| `data/raw/`         | yfinance prices and the economic calendar as downloaded.      |
+| `data/clean/`       | Files built from yfinance: prices, events, features, regimes. |
+| `data/paid/`        | The paid data and everything built from it. **Not in git.**   |
+| `predictions/`      | model outputs.                                                |
+| `signals/`          | The signals file (yfinance). Paid: `data/paid/signals/`.      |
+| `src/`              | Pipeline code.                                                |
+| `tests/`            | pytest tests.                                                 |
+| `reports/`, `docs/` | Data dictionary, validation reports, data card, schemas.      |
 
 ## How to run
 
 Run every command from the repository root with the environment activated.
 Run the steps in this order: each one reads files made by earlier steps.
 
-| Step | Command | Owner | Writes |
-|---|---|---|---|
-| 0 | `python src/build_all.py --signals` | Mahmoud | **everything**: data, regimes, predictions, signals file, mock bot check |
-| 1 | `python src/build_all.py` | Mahmoud | all data: prices, hourly prices, events, features v1 and v2, validation tables |
-| 1b | `python src/signals.py` then `python src/mock_bot.py` | Mahmoud | `signals/signals.csv`, `signals/signals.json`; the bot prints its orders |
-| 2 | `python src/models/direction.py` | Khatab | `predictions/predictions_v1.csv`, `reports/validation_table.csv` |
-| 2b | `python src/models/walk_forward.py --regimes data/clean/regimes_v0.csv` | Khatab | `predictions/predictions_v2.csv`, `reports/walk_forward_results.csv` |
-| 2c | `python src/models/ablation.py --model logistic_regression --regimes data/clean/regimes_v0.csv` | Khatab | `reports/ablation_logistic_regression.csv` |
-| 2d | `python src/models/zero_shot.py` | Khatab | `reports/zero_shot_results.csv` (needs `requirements-deep.txt`, downloads the model once) |
-| 2e | `python src/models/final_test.py --source paid` | Khatab | frozen model, run once on 2023+: `predictions/predictions_final_paid.csv`, `reports/final_test_results_paid.csv` (refuses a second run) |
-| 3 | `python -m src.regime.rule_based` | Kur | `data/clean/regimes_v0.csv` |
-| 4 | `python -m src.backtest.run --regimes data/clean/regimes_v0.csv --start 2020-01-01 --end 2022-12-31` | Kur | `reports/backtest_results.csv`, `reports/figures/equity_curves.png` |
-| 5 | `python -m src.regime.plot_regime --pair EURUSD` | Kur | `reports/figures/regime_EURUSD.png` |
-| - | `python -m pytest` | all | runs all tests |
+| Step | Command                                                                                              | Owner   | Writes                                                                                                                                  |
+| ---- | ---------------------------------------------------------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | `python src/build_all.py --signals`                                                                  | Mahmoud | **everything**: data, regimes, predictions, signals file, mock bot check                                                                |
+| 1    | `python src/build_all.py`                                                                            | Mahmoud | all data: prices, hourly prices, events, features v1 and v2, validation tables                                                          |
+| 1b   | `python src/signals.py` then `python src/mock_bot.py`                                                | Mahmoud | `signals/signals.csv`, `signals/signals.json`; the bot prints its orders                                                                |
+| 2    | `python src/models/direction.py`                                                                     | Khatab  | `predictions/predictions_v1.csv`, `reports/validation_table.csv`                                                                        |
+| 2b   | `python src/models/walk_forward.py --regimes data/clean/regimes_v0.csv`                              | Khatab  | `predictions/predictions_v2.csv`, `reports/walk_forward_results.csv`                                                                    |
+| 2c   | `python src/models/ablation.py --model logistic_regression --regimes data/clean/regimes_v0.csv`      | Khatab  | `reports/ablation_logistic_regression.csv`                                                                                              |
+| 2d   | `python src/models/zero_shot.py`                                                                     | Khatab  | `reports/zero_shot_results.csv` (needs `requirements-deep.txt`, downloads the model once)                                               |
+| 2e   | `python src/models/final_test.py --source paid`                                                      | Khatab  | frozen model, run once on 2023+: `predictions/predictions_final_paid.csv`, `reports/final_test_results_paid.csv` (refuses a second run) |
+| 3    | `python -m src.regime.rule_based`                                                                    | Kur     | `data/clean/regimes_v0.csv`                                                                                                             |
+| 4    | `python -m src.backtest.run --regimes data/clean/regimes_v0.csv --start 2020-01-01 --end 2022-12-31` | Kur     | `reports/backtest_results.csv`, `reports/figures/equity_curves.png`                                                                     |
+| 5    | `python -m src.regime.plot_regime --pair EURUSD`                                                     | Kur     | `reports/figures/regime_EURUSD.png`                                                                                                     |
+| -    | `python -m pytest`                                                                                   | all     | runs all tests                                                                                                                          |
 
 Always backtest with `--start 2020-01-01`: earlier predictions are on the
 model's own training data and look better than they are.
@@ -110,16 +110,16 @@ once with the frozen model.
 - Sprint 2 data: done on both sources. The paid data is validated (clean once
   filler years are removed; true 17:00 New York close, no same-day leak),
   features v1 and v2 are rebuilt on it, hourly features cover 2005 onward.
-- Sprint 2 models (Khatab): walk-forward benchmark and ablation; no model beats
+- Sprint 2 models: walk-forward benchmark and ablation; no model beats
   the base rate on either source.
 - Sprint 3 signal side: signal generator, mock bot, schema tests, one command
-  from raw prices to the signals file, data card. Waiting for Khatab's frozen
+  from raw prices to the signals file, data card. Waiting for the frozen
   model on the test period and Kur's final thresholds; until then the signals
   use `predictions_v2` (2020-2022) and the starting rule 0.55 / 0.45 + TRENDING.
-- Sprint 3 models (Khatab): paid-data rerun and hourly ablation (no change),
+- Sprint 3 models: paid-data rerun and hourly ablation (no change),
   frozen logistic regression v3.0 scored once on 2023-01-02 to 2026-11-16 on
   paid data. No edge: the calibrated model gives the same probability every day,
   so all signals are HOLD. Run `signals.py --source paid --predictions
-  predictions/predictions_final_paid.csv` for the final signals file.
+predictions/predictions_final_paid.csv` for the final signals file.
 - Open: schema sign-off, paid data licence, Kur's Sprint 2 parts (news trial,
   regime v1, costs and thresholds, RL note).
