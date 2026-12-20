@@ -1,10 +1,45 @@
 # Data sources and how to get them
 
-Owner: Mahmoud. Status: Sprint 2, built on **yfinance as a stand-in** because
-the paid API is not available yet. When it arrives, only the download step
-changes; every file after it keeps the same columns.
+Owner: Mahmoud. Two price sources run through the same code:
 
-## What is in the repo
+- **paid** (main source from Sprint 2 on): the professor's data on the team USB
+  stick. Finnhub download, OANDA quotes. **Not in git.**
+- **yfinance** (Sprint 1 baseline, in git): kept so anyone can run the project
+  from a fresh clone, and as the comparison baseline.
+
+Every build script takes `--source paid` or `--source yfinance` (default).
+Both produce files with the same columns.
+
+## How teammates get the paid data
+
+1. Plug in the team USB stick (folder `Forex_11_pairs`).
+2. Run, with your drive letter:
+
+   ```powershell
+   python src/build_all.py --source paid --import-from D:/Forex_11_pairs --signals
+   ```
+
+   This copies only the daily and hourly files of our 3 pairs (29 MB) into
+   `data/paid/raw/` and builds everything into `data/paid/clean/`.
+3. Afterwards `python src/build_all.py --source paid --signals` rebuilds
+   without the stick.
+
+Never commit anything under `data/paid/`, or `predictions/*_paid.csv` /
+`reports/*_paid.csv`: they are in `.gitignore` because the licence (team
+decision 5) has not confirmed that this data may be shared.
+
+## Paid data facts
+
+| | |
+|---|---|
+| Content on the stick | daily bars for 11 pairs, hourly and minute bars for 7 pairs, 2002-2026 |
+| Usable range | 2005-01-03 to 2026-11-17 (earlier bars are filler) |
+| Day boundary | 17:00 New York to 17:00 New York; the close is a true end-of-day price |
+| Spread / bid-ask | not included |
+| Hourly bars | from 2005, so hourly features cover the whole history |
+| Validation | `reports/data_validation_paid.md` |
+
+## What is in the repo (yfinance baseline)
 
 | File | Source | Coverage | In git? |
 |---|---|---|---|
@@ -12,15 +47,15 @@ changes; every file after it keeps the same columns.
 | `data/raw/hourly/{PAIR}.csv` | Yahoo hourly bars (`src/download_hourly.py`) | 2024-12-19 to 2026-11-30 | yes |
 | `data/raw/calendar/events_raw.csv` | Fed, ECB, Bank of England and Bank of Japan websites, and the BLS release rule (`src/fetch_calendar.py`) | 2003 to 2027 | yes |
 
-Pairs: EURUSD, GBPUSD, USDJPY (the Sprint 1 pairs; the paid-API pair list is
-still an open team decision).
+Pairs: EURUSD, GBPUSD, USDJPY for both sources (more pairs are on the stick
+if the team decides to add them).
 
 **Teammates do not need to download anything.** The raw snapshots are
 committed, and `python src/build_all.py` rebuilds every clean file from them.
 Re-running the download scripts is only needed to refresh the data, and will
 give slightly different numbers because Yahoo revises its history.
 
-## Limits of the stand-in data
+## Limits of the yfinance data
 
 - **Hourly history is short.** Yahoo only serves the last 730 days of hourly
   bars, so hourly features exist from December 2024 only. That is why they
@@ -37,14 +72,7 @@ give slightly different numbers because Yahoo revises its history.
 - **Daily close timing changes around 2010.** See
   `reports/data_validation_v2.md`. This affects which columns may be used.
 
-## When the paid API arrives
+## If the licence allows sharing later
 
-1. Check the licence: what may be committed and shared. Until then, add the
-   paid raw folder to `.gitignore` and keep it out of git.
-2. Write `src/download_paid.py` that saves raw files in a new folder, for
-   example `data/raw/paid/`. Do not overwrite the yfinance snapshots: they
-   are the comparison baseline.
-3. Run `python src/validate.py` with the paid data to compare it with yfinance
-   on the overlapping years, and to find its daily close time.
-4. Point the cleaning scripts at the paid folder and rebuild.
-5. Document here how teammates get access (shared drive, API key per person).
+Remove the paid lines from `.gitignore` and commit `data/paid/raw/`. Until then
+the USB stick is the only copy for the team.

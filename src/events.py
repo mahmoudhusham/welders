@@ -50,11 +50,14 @@ def build_events(trading_dates, raw_events):
 
 
 if __name__ == "__main__":
-    prices = pd.read_parquet("data/clean/prices.parquet")
+    import argparse
+    import sources
+    source = sources.add_source_arg(argparse.ArgumentParser()).parse_args().source
+    prices = pd.read_parquet(sources.clean_path(source, "prices.parquet"))
     raw = pd.read_csv(RAW, parse_dates=["event_date"])
     trading_dates = np.sort(prices["date"].unique())
     events = build_events(trading_dates, raw)
-    events.to_csv("data/clean/events.csv", index=False, date_format="%Y-%m-%d")
+    events.to_csv(sources.clean_path(source, "events.csv"), index=False, date_format="%Y-%m-%d")
     print("rows:", len(events))
     print(events.groupby(["currency", "event_type"])["days_until_event"]
           .agg(days_with_event=lambda s: int((s == 0).sum()), max_wait="max"))

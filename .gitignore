@@ -25,4 +25,11 @@ cover/
 
 PROGRESS.md
 CLAUDE.md
-sprint1_explained.pdf
+sprint*_explained.pdf
+# Paid data (Finnhub/OANDA): licence not confirmed, never commit
+data/paid/
+predictions/*_paid.csv
+reports/*_paid.csv
+
+# Shared privately, never commit
+*.zip

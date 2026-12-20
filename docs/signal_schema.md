@@ -1,13 +1,15 @@
 # Signal file schema - DRAFT for sign-off
 
-Owner: Mahmoud. Status: **draft, Sprint 2**. Needs sign-off from Khatab
-(predictions) and Kur (regimes, thresholds, backtester). The trading bot and
+Owner: Mahmoud. Status: **implemented in Sprint 3** (`src/signals.py`,
+checked by `src/signal_schema.py`, read by `src/mock_bot.py`). Still needs
+sign-off from Khatab (predictions) and Kur (regimes, thresholds, backtester). The trading bot and
 Kur's backtester both read this file, so after sign-off a column only changes
 with all three of us agreeing.
 
 ## Files
 
-- `signals/signals.csv` and `signals/signals.json`, same content.
+- `signals/signals.csv` and `signals/signals.json`, same content (yfinance,
+  in git). The paid version is written to `data/paid/signals/` (not in git).
 - One row per date and pair. Rows sorted by date, then pair.
 
 ## Columns
@@ -23,7 +25,7 @@ with all three of us agreeing.
 | `sentiment` | number | -1.0 to 1.0 | **Only if** the news trial is a "go" (decision mid-Sprint 2) |
 
 **Timing.** A row dated D uses only information available at D's daily close
-(about 00:00 London for the current data). The signal is for the move from
+(17:00 New York for the paid data, about 00:00 London for yfinance). The signal is for the move from
 D's close to D+1's close, the same period as `next_day_up`.
 
 ## Rule (starting version, thresholds to come from Kur)
@@ -39,6 +41,7 @@ HOLD  otherwise, including when the regime is missing
 ```json
 {
   "generated_at": "2026-12-17T10:00:00Z",
+  "source": "paid",
   "model_version": "v1.0",
   "regime_version": "v0",
   "thresholds": {"buy": 0.55, "sell": 0.45},
@@ -50,6 +53,14 @@ HOLD  otherwise, including when the regime is missing
 ```
 
 The CSV has only the `signals` rows; the header block exists in the JSON only.
+`source` (paid or yfinance) was added to the header in Sprint 3; the row
+columns did not change.
+
+A prediction without a regime on its date is left out of the file (the
+generator prints how many), so the file never has missing values.
+
+Optional, not adopted: `python src/signals.py --hold-before-events` turns the
+day before a scheduled rate decision for either currency into HOLD (question 4).
 
 ## Validation rules (the mock bot and the tests check these)
 

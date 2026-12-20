@@ -137,10 +137,11 @@ def build_features_v2(prices, events):
 
 
 # --------------------------------------------------------------- hourly
-def hourly_features(hourly, dates_by_pair, close_hour=CLOSE_HOUR_LONDON):
+def hourly_features(hourly, dates_by_pair, close_hour=CLOSE_HOUR_LONDON, tz="Europe/London"):
     """Daily features from hourly bars, using only bars that ENDED by the daily close.
 
-    For row (D, pair) the cutoff is D at close_hour:00 London. We take the last
+    For row (D, pair) the cutoff is D at close_hour:00 in tz (00:00 London for
+    yfinance, 17:00 New York for the paid data). We take the last
     hourly bar ending at or before the cutoff, and use it with the 23 bars
     before it (24 hours of trading).
     """
@@ -154,7 +155,7 @@ def hourly_features(hourly, dates_by_pair, close_hour=CLOSE_HOUR_LONDON):
         h["hr_ret_6h"] = log_close - log_close.shift(6)
 
         d = dates_by_pair[dates_by_pair["pair"] == pair][["date", "pair"]].copy()
-        local_cut = (d["date"] + pd.Timedelta(hours=close_hour)).dt.tz_localize("Europe/London")
+        local_cut = (d["date"] + pd.Timedelta(hours=close_hour)).dt.tz_localize(tz)
         d["cutoff"] = local_cut.dt.tz_convert("UTC")
         d = d.sort_values("cutoff")
         merged = pd.merge_asof(d, h[["bar_end"] + HOURLY_FEATURES].sort_values("bar_end"),
@@ -168,15 +169,19 @@ def hourly_features(hourly, dates_by_pair, close_hour=CLOSE_HOUR_LONDON):
 
 
 if __name__ == "__main__":
-    prices = pd.read_parquet("data/clean/prices.parquet")
-    events = pd.read_csv("data/clean/events.csv", parse_dates=["date"])
+    import argparse
+    import sources
+    source = sources.add_source_arg(argparse.ArgumentParser()).parse_args().source
+    cfg = sources.get(source)
+    prices = pd.read_parquet(sources.clean_path(source, "prices.parquet"))
+    events = pd.read_csv(sources.clean_path(source, "events.csv"), parse_dates=["date"])
     features = build_features_v2(prices, events)
-    features.to_parquet("data/clean/features_v2.parquet", index=False)
+    features.to_parquet(sources.clean_path(source, "features_v2.parquet"), index=False)
     print("features_v2 rows:", len(features), "| feature columns:", len(FEATURE_COLS))
     print(features.groupby("pair")["date"].agg(["min", "max", "count"]))
 
-    hourly = pd.read_parquet("data/clean/prices_hourly.parquet")
-    hf = hourly_features(hourly, features[["date", "pair"]])
-    hf.to_parquet("data/clean/features_hourly_v2.parquet", index=False)
+    hourly = pd.read_parquet(sources.clean_path(source, "prices_hourly.parquet"))
+    hf = hourly_features(hourly, features[["date", "pair"]], cfg["close_hour"], cfg["close_tz"])
+    hf.to_parquet(sources.clean_path(source, "features_hourly_v2.parquet"), index=False)
     print("features_hourly_v2 rows:", len(hf))
     print(hf.groupby("pair")["date"].agg(["min", "max", "count"]))

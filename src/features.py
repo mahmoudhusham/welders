@@ -64,9 +64,12 @@ def build_features(prices):
 
 
 if __name__ == "__main__":
-    prices = pd.read_parquet("data/clean/prices.parquet")
+    import argparse
+    import sources
+    source = sources.add_source_arg(argparse.ArgumentParser()).parse_args().source
+    prices = pd.read_parquet(sources.clean_path(source, "prices.parquet"))
     features = build_features(prices)
-    features.to_parquet("data/clean/features_v1.parquet", index=False)
+    features.to_parquet(sources.clean_path(source, "features_v1.parquet"), index=False)
 
     print("rows:", len(features))
     print(features.groupby("pair")["date"].agg(["min", "max", "count"]))

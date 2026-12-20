@@ -163,3 +163,34 @@ to two years.
 
 Only hourly bars that ended by 00:00 London on day D are used.
 
+
+## Paid data files (Sprint 2, not in git)
+
+`data/paid/clean/` holds the same files with the **same columns**:
+`prices.parquet`, `prices_hourly.parquet`, `events.csv`, `features_v1.parquet`,
+`features_v2.parquet`, `features_hourly_v2.parquet`, `regimes_v0.csv`.
+Build with `python src/build_all.py --source paid`.
+
+Differences from the yfinance files:
+
+- `date` D is the FX day from 17:00 New York on D-1 to 17:00 New York on D.
+  The close is a true end-of-day price, so day D's high and low are known at
+  D's close (we still use the previous day's high/low in features, for a like
+  for like comparison).
+- Coverage: prices 2005-01-03 to 2026-11-17; features v2 from 2005-10-07.
+- Hourly features use bars that ended by 17:00 New York on D and cover the
+  whole history (16,443 rows).
+
+## signals.csv / signals.json (Sprint 3)
+
+Location: `signals/` (yfinance) and `data/paid/signals/` (paid). Built by
+`python src/signals.py [--source paid]`. Format and rules: `docs/signal_schema.md`.
+
+| Column | Meaning |
+|---|---|
+| `date` | Day the signal is made, at that day's close (`YYYY-MM-DD`). |
+| `pair` | `EURUSD`, `GBPUSD` or `USDJPY`. |
+| `signal` | `BUY` if prob_up >= 0.55 and TRENDING, `SELL` if prob_up <= 0.45 and TRENDING, else `HOLD`. |
+| `prob_up` | Khatab's calibrated probability that the next close is higher. |
+| `regime` | Kur's regime on that date (`TRENDING` / `RANGING`). |
+| `model_version` | Model that produced `prob_up`. |

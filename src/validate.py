@@ -6,13 +6,18 @@ Written so it works the same on yfinance today and on the paid API later:
   - hourly_alignment:  which London hour does the daily close match?
   - compare_sources:   two daily sources side by side on their shared days
 
-Run:  python src/validate.py      (writes reports/validation_v2/*.csv)
+Run:  python src/validate.py                 yfinance (writes reports/validation_v2/*.csv)
+      python src/validate.py --source paid   paid data, compared with yfinance
+                                             (writes data/paid/reports/*.csv)
 """
+import argparse
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 from sklearn.metrics import roc_auc_score
+
+import sources
 
 PAIRS = ["EURUSD", "GBPUSD", "USDJPY"]
 PRICE_COLS = ["open", "high", "low", "close"]
@@ -89,7 +94,13 @@ def close_timing(prices):
     return pd.DataFrame(rows)
 
 
-def hourly_alignment(daily, hourly, tz="Europe/London"):
+def trading_day(bar_start, tz, close_hour):
+    """The trading day an hourly bar belongs to, for a day that ends at close_hour in tz."""
+    local = bar_start.dt.tz_convert(tz).dt.tz_localize(None)
+    return (local + pd.Timedelta(hours=(24 - close_hour) % 24)).dt.normalize()
+
+
+def hourly_alignment(daily, hourly, tz="Europe/London", close_hour=0):
     """For each hour of the day, how close is the daily close to that hour's close?
 
     The hour with the smallest difference is when the daily close was taken.
@@ -103,8 +114,9 @@ def hourly_alignment(daily, hourly, tz="Europe/London"):
         local = h["bar_start"].dt.tz_convert(tz)
         h["day"] = local.dt.tz_localize(None).dt.normalize()
         h["hour"] = local.dt.hour
+        h["trading_day"] = trading_day(h["bar_start"], tz, close_hour)
 
-        full_day = h.groupby("day").agg(high=("high", "max"), low=("low", "min"))
+        full_day = h.groupby("trading_day").agg(high=("high", "max"), low=("low", "min"))
         m = d.join(full_day, suffixes=("", "_h"), how="inner")
         hi_lo = np.median(np.abs(np.r_[m["high"] / m["high_h"] - 1, m["low"] / m["low_h"] - 1]))
 
@@ -120,10 +132,10 @@ def hourly_alignment(daily, hourly, tz="Europe/London"):
     return pd.DataFrame(rows)
 
 
-def daily_from_hourly(hourly, tz="Europe/London"):
-    """Rebuild daily bars from hourly bars, one bar per midnight-to-midnight day in tz."""
+def daily_from_hourly(hourly, tz="Europe/London", close_hour=0):
+    """Rebuild daily bars from hourly bars, one bar per trading day that ends at close_hour in tz."""
     h = hourly.copy()
-    h["date"] = h["bar_start"].dt.tz_convert(tz).dt.tz_localize(None).dt.normalize()
+    h["date"] = trading_day(h["bar_start"], tz, close_hour)
     out = (h.sort_values("bar_start").groupby(["pair", "date"])
            .agg(open=("open", "first"), high=("high", "max"),
                 low=("low", "min"), close=("close", "last")).reset_index())
@@ -155,13 +167,12 @@ def compare_sources(a, b, name_a="a", name_b="b"):
     return pd.DataFrame(rows)
 
 
-if __name__ == "__main__":
+def main_yfinance():
     OUT.mkdir(parents=True, exist_ok=True)
     raw = load_raw_daily()
     clean = pd.read_parquet("data/clean/prices.parquet")
     hourly = pd.read_parquet("data/clean/prices_hourly.parquet")
-
-    tables = {
+    return OUT, {
         "quality_raw_daily": quality_table(raw),
         "quality_clean_daily": quality_table(clean),
         "close_timing_by_year": close_timing(clean),
@@ -169,12 +180,44 @@ if __name__ == "__main__":
         "yahoo_daily_vs_hourly_rebuilt": compare_sources(
             clean, daily_from_hourly(hourly), "yahoo_daily", "hourly_rebuilt"),
     }
-    pd.set_option("display.width", 200)
+
+
+def main_paid():
+    from clean_paid import load_paid_daily
+    cfg = sources.get("paid")
+    out = Path(cfg["reports"])
+    out.mkdir(parents=True, exist_ok=True)
+    raw = load_paid_daily()
+    clean = pd.read_parquet(sources.clean_path("paid", "prices.parquet"))
+    hourly = pd.read_parquet(sources.clean_path("paid", "prices_hourly.parquet"))
+    yahoo = pd.read_parquet(sources.clean_path("yfinance", "prices.parquet"))
+    tz, hour = cfg["close_tz"], cfg["close_hour"]
+    # Yahoo's close for day D is taken at about 00:00 London at the START of D,
+    # about 2 hours after the paid close of D-1. So compare both alignments.
+    yahoo_back = yahoo.copy()
+    yahoo_back["date"] = yahoo_back.groupby("pair")["date"].shift(1)
+    yahoo_back = yahoo_back.dropna(subset=["date"])
+    return out, {
+        "quality_raw_daily": quality_table(raw),
+        "quality_clean_daily": quality_table(clean),
+        "close_timing_by_year": close_timing(clean),
+        "hourly_alignment": hourly_alignment(clean, hourly, tz, hour),
+        "paid_daily_vs_hourly_rebuilt": compare_sources(
+            clean, daily_from_hourly(hourly, tz, hour), "paid_daily", "hourly_rebuilt"),
+        "paid_vs_yahoo_same_date": compare_sources(clean, yahoo, "paid", "yahoo"),
+        "paid_vs_yahoo_next_date": compare_sources(clean, yahoo_back, "paid", "yahoo_next_day"),
+    }
+
+
+if __name__ == "__main__":
+    source = sources.add_source_arg(argparse.ArgumentParser()).parse_args().source
+    out, tables = main_paid() if source == "paid" else main_yfinance()
+    pd.set_option("display.width", 220)
     for name, table in tables.items():
-        table.to_csv(OUT / f"{name}.csv", index=False)
+        table.to_csv(out / f"{name}.csv", index=False)
         print(f"\n=== {name}")
         if name == "hourly_alignment":
-            print(table.sort_values("median_close_diff_pct").groupby("pair").head(3).to_string(index=False))
+            print(table.sort_values("median_close_diff_pct").groupby("pair").head(2).to_string(index=False))
         else:
             print(table.to_string(index=False))
-    print(f"\nTables saved in {OUT}/")
+    print(f"\nTables saved in {out}/")

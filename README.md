@@ -2,15 +2,16 @@
 
 A university project that predicts the next-day direction of three currency
 pairs (EURUSD, GBPUSD, USDJPY) from daily prices, detects whether the market
-is trending or ranging, and combines both into BUY / SELL / HOLD signals.
+is trending or ranging, and combines both into BUY / SELL / HOLD signals in a
+file that a trading bot could read.
 
 Educational only. Nothing here places trades.
 
 ## Pipeline
 
 ```
-prices -> clean + features -> direction model --\
-                           -> regime detector ---+-> signal generator -> signals file
+paid or yfinance prices -> clean + features + event flags -> direction model --\
+                                                          -> regime detector ---+-> signal generator -> signals file -> (mock) bot
 ```
 
 | Part                                  | Owner   |
@@ -39,11 +40,14 @@ activate with `source .venv/bin/activate` instead.
 
 | Folder        | Contents                                                    |
 |---------------|-------------------------------------------------------------|
-| `data/raw/`   | Prices as downloaded. Never edited by hand.                 |
-| `data/clean/` | `prices.parquet` and `features_vN.parquet`, built by `src/`. |
+| `data/raw/`   | yfinance prices and the economic calendar as downloaded.     |
+| `data/clean/` | Files built from yfinance: prices, events, features, regimes. |
+| `data/paid/`  | The paid data and everything built from it. **Not in git.**  |
+| `predictions/`| Khatab's model outputs.                                      |
+| `signals/`    | The signals file (yfinance). Paid: `data/paid/signals/`.      |
 | `src/`        | Pipeline code.                                              |
 | `tests/`      | pytest tests.                                               |
-| `reports/`    | Data dictionary and data quality report.                    |
+| `reports/`, `docs/` | Data dictionary, validation reports, data card, schemas. |
 
 ## How to run
 
@@ -52,7 +56,9 @@ Run the steps in this order: each one reads files made by earlier steps.
 
 | Step | Command | Owner | Writes |
 |---|---|---|---|
+| 0 | `python src/build_all.py --signals` | Mahmoud | **everything**: data, regimes, predictions, signals file, mock bot check |
 | 1 | `python src/build_all.py` | Mahmoud | all data: prices, hourly prices, events, features v1 and v2, validation tables |
+| 1b | `python src/signals.py` then `python src/mock_bot.py` | Mahmoud | `signals/signals.csv`, `signals/signals.json`; the bot prints its orders |
 | 2 | `python src/models/direction.py` | Khatab | `predictions/predictions_v1.csv`, `reports/validation_table.csv` |
 | 2b | `python src/models/walk_forward.py --regimes data/clean/regimes_v0.csv` | Khatab | `predictions/predictions_v2.csv`, `reports/walk_forward_results.csv` |
 | 2c | `python src/models/ablation.py --model logistic_regression --regimes data/clean/regimes_v0.csv` | Khatab | `reports/ablation_logistic_regression.csv` |
@@ -65,11 +71,19 @@ Run the steps in this order: each one reads files made by earlier steps.
 Always backtest with `--start 2020-01-01`: earlier predictions are on the
 model's own training data and look better than they are.
 
+**Paid data.** Add `--source paid` to `build_all.py`, `signals.py`,
+`features.py`, `events.py`, `features_v2.py` and `validate.py`. The first time,
+copy it from the team USB stick:
+
+```powershell
+python src/build_all.py --source paid --import-from D:/Forex_11_pairs --signals
+```
+
 `python src/build_all.py --download` downloads fresh raw prices and the
 economic calendar first. It is not needed: the raw files are in the repo so
 everyone uses identical data. Data sources are described in
-`docs/data_sources.md`, and the draft signal file format in
-`docs/signal_schema.md`.
+`docs/data_sources.md`, every source, time zone and gap in `docs/data_card.md`,
+and the signal file format in `docs/signal_schema.md`.
 
 To load the features in Python:
 
@@ -79,7 +93,8 @@ features = pd.read_parquet("data/clean/features_v2.parquet")
 ```
 
 Column meanings are in `reports/data_dictionary.md`. Known data problems are
-in `reports/data_quality_report.md` and `reports/data_validation_v2.md`. The model results are in
+in `reports/data_quality_report.md`, `reports/data_validation_v2.md` (yfinance)
+and `reports/data_validation_paid.md` (paid). The model results are in
 `reports/direction_report.md` (Sprint 1) and `reports/direction_report_sprint2.md`
 (Sprint 2), the model shortlist in `reports/model_shortlist.md`, and the regime
 rule in `docs/regime_definition.md`.
@@ -89,9 +104,15 @@ The walk-forward scripts only read data up to 2022-12-31. The test period
 
 ## Status
 
-Sprint 1: done. Sprint 2 (data side, on yfinance until the paid API is
-available): hourly prices, validation report, economic calendar, features v2,
-leakage tests and a one-command rebuild. The signal schema is a draft waiting
-for sign-off. Sprint 2 (models, on yfinance): walk-forward benchmark of logistic
-regression, random forest, LightGBM, a GRU and Chronos; ablation of regime and
-event flags; `predictions_v2.csv`.
+- Sprint 1: done.
+- Sprint 2 data: done on both sources. The paid data is validated (clean once
+  filler years are removed; true 17:00 New York close, no same-day leak),
+  features v1 and v2 are rebuilt on it, hourly features cover 2005 onward.
+- Sprint 2 models (Khatab): walk-forward benchmark and ablation; no model beats
+  the base rate on either source.
+- Sprint 3 signal side: signal generator, mock bot, schema tests, one command
+  from raw prices to the signals file, data card. Waiting for Khatab's frozen
+  model on the test period and Kur's final thresholds; until then the signals
+  use `predictions_v2` (2020-2022) and the starting rule 0.55 / 0.45 + TRENDING.
+- Open: schema sign-off, paid data licence, Kur's Sprint 2 parts (news trial,
+  regime v1, costs and thresholds, RL note).
