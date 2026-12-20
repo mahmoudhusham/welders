@@ -56,16 +56,16 @@ Run the steps in this order: each one reads files made by earlier steps.
 
 | Step | Command                                                                                              | Owner   | Writes                                                                                                                                  |
 | ---- | ---------------------------------------------------------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| 0    | `python src/build_all.py --signals`                                                                  | Mahmoud | **everything**: data, regimes, predictions, signals file, mock bot check                                                                |
-| 1    | `python src/build_all.py`                                                                            | Mahmoud | all data: prices, hourly prices, events, features v1 and v2, validation tables                                                          |
+| 0    | `python src/build_all.py --signals`                                                                  | Mahmoud | **everything**: data, regimes, predictions, signals file, mock bot check. With `--source paid` the signals come from the frozen model (2023 on) |
+| 1    | `python src/build_all.py`                                                                            | Mahmoud | all data: prices, hourly prices, events, features v1, v2 and v3, validation tables                                                          |
 | 1b   | `python src/signals.py` then `python src/mock_bot.py`                                                | Mahmoud | `signals/signals.csv`, `signals/signals.json`; the bot prints its orders                                                                |
 | 2    | `python src/models/direction.py`                                                                     | Khatab  | `predictions/predictions_v1.csv`, `reports/validation_table.csv`                                                                        |
-| 2b   | `python src/models/walk_forward.py --regimes data/clean/regimes_v0.csv`                              | Khatab  | `predictions/predictions_v2.csv`, `reports/walk_forward_results.csv`                                                                    |
+| 2b   | `python src/models/walk_forward.py --regimes data/clean/regimes_v1.csv`                              | Khatab  | `predictions/predictions_v2.csv`, `reports/walk_forward_results.csv`                                                                    |
 | 2c   | `python src/models/ablation.py --model logistic_regression --regimes data/clean/regimes_v0.csv`      | Khatab  | `reports/ablation_logistic_regression.csv`                                                                                              |
 | 2d   | `python src/models/zero_shot.py`                                                                     | Khatab  | `reports/zero_shot_results.csv` (needs `requirements-deep.txt`, downloads the model once)                                               |
 | 2e   | `python src/models/final_test.py --source paid`                                                      | Khatab  | frozen model, run once on 2023+: `predictions/predictions_final_paid.csv`, `reports/final_test_results_paid.csv` (refuses a second run) |
-| 3    | `python -m src.regime.rule_based`                                                                    | Kur     | `data/clean/regimes_v0.csv`                                                                                                             |
-| 4    | `python -m src.backtest.run --regimes data/clean/regimes_v0.csv --start 2020-01-01 --end 2022-12-31` | Kur     | `reports/backtest_results.csv`, `reports/figures/equity_curves.png`                                                                     |
+| 3    | `python -m src.regime.rule_based` (add `--lag-high-low --out data/clean/regimes_v1.csv` for v1)      | Kur     | `data/clean/regimes_v0.csv`; v1 = previous-day high/low, used for yfinance (v0 stays for the paid data and the frozen model)          |
+| 4    | `python -m src.backtest.run --regimes data/clean/regimes_v1.csv --start 2020-01-01 --end 2022-12-31` | Kur     | `reports/backtest_results.csv`, `reports/figures/equity_curves.png`                                                                     |
 | 5    | `python -m src.regime.plot_regime --pair EURUSD`                                                     | Kur     | `reports/figures/regime_EURUSD.png`                                                                                                     |
 | -    | `python -m pytest`                                                                                   | all     | runs all tests                                                                                                                          |
 
@@ -73,7 +73,7 @@ Always backtest with `--start 2020-01-01`: earlier predictions are on the
 model's own training data and look better than they are.
 
 **Paid data.** Add `--source paid` to `build_all.py`, `signals.py`,
-`features.py`, `events.py`, `features_v2.py` and `validate.py`. The first time,
+`features.py`, `events.py`, `features_v2.py`, `features_v3.py` and `validate.py`. The first time,
 copy it from the team USB stick:
 
 ```powershell
@@ -92,6 +92,19 @@ To load the features in Python:
 import pandas as pd
 features = pd.read_parquet("data/clean/features_v2.parquet")
 ```
+
+`features_v3.parquet` has the same rows (minus a longer warm-up) and 14 extra
+columns: rolling z-scores, moving-average crosses, distance from the yearly
+high/low, a 5-day dollar index and month effects. Use it for new experiments
+only; the frozen v3.0 model stays on v2. With the paid data,
+`features_pairs_v3.parquet` adds the moves of the 8 other pairs on the stick
+(inputs only; we still trade EURUSD, GBPUSD, USDJPY).
+
+**Volatility filter.** `build_all` writes the signals with `--vol-filter`: a
+BUY or SELL is kept only if (2 x prob - 1) x expected move beats the spread,
+so the file has two extra columns, `expected_move` and `cost`
+(`docs/signal_schema.md`). `python src/check_vol_filter.py` backtests
+2020-2022 with and without it (`reports/vol_filter_check.csv`).
 
 Column meanings are in `reports/data_dictionary.md`. Known data problems are
 in `reports/data_quality_report.md`, `reports/data_validation_v2.md` (yfinance)
@@ -112,14 +125,15 @@ once with the frozen model.
   features v1 and v2 are rebuilt on it, hourly features cover 2005 onward.
 - Sprint 2 models: walk-forward benchmark and ablation; no model beats
   the base rate on either source.
-- Sprint 3 signal side: signal generator, mock bot, schema tests, one command
-  from raw prices to the signals file, data card. Waiting for the frozen
-  model on the test period and Kur's final thresholds; until then the signals
-  use `predictions_v2` (2020-2022) and the starting rule 0.55 / 0.45 + TRENDING.
+- Sprint 3 signal side: signal generator, mock bot, schema tests, data card,
+  and one command from raw prices to the signals file. With `--source paid`
+  it runs the frozen model once on the test period (later runs reuse its
+  predictions) and builds the final signals file from it. The yfinance build
+  still uses `predictions_v2` (2020-2022). Rule: 0.55 / 0.45 + TRENDING until
+  Kur's final thresholds.
 - Sprint 3 models: paid-data rerun and hourly ablation (no change),
   frozen logistic regression v3.0 scored once on 2023-01-02 to 2026-11-16 on
   paid data. No edge: the calibrated model gives the same probability every day,
-  so all signals are HOLD. Run `signals.py --source paid --predictions
-predictions/predictions_final_paid.csv` for the final signals file.
+  so all final signals are HOLD.
 - Open: schema sign-off, paid data licence, Kur's Sprint 2 parts (news trial,
   regime v1, costs and thresholds, RL note).

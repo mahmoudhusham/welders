@@ -21,6 +21,15 @@ Owner: Kur. Status: DRAFT, to be agreed by the team at the Sprint 1 mid-sprint c
 `date, pair, regime, trend_strength` where `regime` is TRENDING or RANGING and `trend_strength` is the ADX value.
 Same column names will be kept in `regimes_v1.csv` (Sprint 2).
 
+**`regimes_v1.csv` (Sprint 3, added by Mahmoud, Kur to confirm):** the same ADX
+rule, but the label on D is the ADX of day D-1 (`--lag-high-low`), so day D's
+high and low are never used. Reason: on Yahoo data since about 2010, D's
+high/low are recorded after Yahoo's "close" and predict tomorrow's direction
+with AUC 0.89 (`reports/data_validation_v2.md`). The yfinance build uses v1;
+the paid build keeps v0 (paid bars end at the close, and the frozen v3.0 model
+was built on v0). Effect is small because ADX smooths over ~14 days: the label
+changes on 3.4% of Yahoo days. A data-driven detector (below) would be `regimes_v2.csv`.
+
 ## Alternatives we will compare in Sprint 2
 
 - Moving-average slope (for example 50-day average, change over 10 days, divided by ATR): trending if the slope is large.

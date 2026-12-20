@@ -1,0 +1,13 @@
+source,buy,sell,vol_filter,days_in_market,trades,net_return,sharpe
+yfinance,0.55,0.45,False,26,13,-0.0319,-1.03
+yfinance,0.55,0.45,True,26,13,-0.0319,-1.03
+yfinance,0.52,0.48,False,71,38,-0.009,-0.21
+yfinance,0.52,0.48,True,70,37,-0.0096,-0.23
+yfinance,0.505,0.495,False,487,188,0.0455,0.56
+yfinance,0.505,0.495,True,189,107,0.0182,0.31
+paid,0.55,0.45,False,6,3,-0.008,-0.37
+paid,0.55,0.45,True,6,3,-0.008,-0.37
+paid,0.52,0.48,False,24,11,-0.0193,-0.4
+paid,0.52,0.48,True,24,11,-0.0193,-0.4
+paid,0.505,0.495,False,61,18,-0.0287,-0.52
+paid,0.505,0.495,True,44,15,-0.0195,-0.36

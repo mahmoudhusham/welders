@@ -2,7 +2,8 @@
 
     python src/build_all.py                          yfinance data (in git), data only
     python src/build_all.py --signals                ... and regimes, predictions, signals, mock bot
-    python src/build_all.py --source paid --signals  the paid data (needs data/paid/raw)
+    python src/build_all.py --source paid --signals  the paid data (needs data/paid/raw); signals
+                                                     come from the frozen model on 2023 onward
     python src/build_all.py --source paid --import-from D:/Forex_11_pairs --signals
                                                      copy the paid data from the USB first
     python src/build_all.py --download               re-download yfinance prices and the calendar
@@ -31,6 +32,9 @@ def data_steps(source):
         ("features v1             -> features_v1.parquet", ["src/features.py", *s]),
         ("event calendar          -> events.csv", ["src/events.py", *s]),
         ("features v2 + hourly    -> features_v2.parquet", ["src/features_v2.py", *s]),
+        ("features v3 (v2 + new)  -> features_v3.parquet", ["src/features_v3.py", *s]),
+        *([("extra-pair features     -> features_pairs_v3.parquet", ["src/features_pairs.py"])]
+          if source == "paid" else []),
         ("validation tables", ["src/validate.py", *s]),
     ]
 
@@ -38,18 +42,51 @@ def data_steps(source):
 def signal_steps(source):
     cfg = sources.get(source)
     clean = cfg["clean"]
+    regimes = f"{clean}/{cfg['regimes']}"
     walk = ["src/models/walk_forward.py", "--features", f"{clean}/features_v2.parquet",
-            "--regimes", f"{clean}/regimes_v0.csv"]
+            "--regimes", regimes]
     if source == "paid":   # hourly features cover the whole history only in the paid data
         walk += ["--hourly", f"{clean}/features_hourly_v2.parquet", "--label", "paid"]
-    return [
-        ("regimes (Kur)           -> regimes_v0.csv",
+    steps = [
+        ("regimes v0 (Kur)        -> regimes_v0.csv",
          ["-m", "src.regime.rule_based", "--prices", f"{clean}/prices.parquet",
           "--out", f"{clean}/regimes_v0.csv"]),
+        ("regimes v1, lagged H/L  -> regimes_v1.csv",
+         ["-m", "src.regime.rule_based", "--prices", f"{clean}/prices.parquet",
+          "--lag-high-low", "--out", f"{clean}/regimes_v1.csv"]),
         ("predictions (Khatab)    -> " + Path(cfg["predictions"]).name, walk),
-        ("signal generator        -> signals.csv / signals.json", ["src/signals.py", "--source", source]),
+    ]
+    signals = ["src/signals.py", "--source", source, "--vol-filter", "--regimes", regimes]
+    if source == "paid":
+        steps += final_model_steps()
+        signals += ["--predictions", FINAL_PREDICTIONS]
+    return steps + [
+        ("signal generator        -> signals.csv / signals.json", signals),
         ("mock bot reads the file", ["src/mock_bot.py", f"{cfg['signals']}/signals.json"]),
     ]
+
+
+# Khatab's frozen model, scored once on the test period (2023 on, paid data only).
+FINAL_PREDICTIONS = "predictions/predictions_final_paid.csv"
+FINAL_RESULTS = "reports/final_test_results_paid.csv"
+
+
+def final_model_steps():
+    """The final signals come from the frozen model's test-period predictions.
+
+    final_test.py refuses a second run once its results file exists, so that
+    the test period cannot be used for tuning. So: predictions already here ->
+    reuse them; results here but predictions missing -> reproduce the SAME
+    frozen run (--force, nothing is changed or tuned); neither -> first run.
+    """
+    name = "final model (Khatab)    -> " + Path(FINAL_PREDICTIONS).name
+    if (ROOT / FINAL_PREDICTIONS).exists():
+        print(f"skip    {name}  (already made; the test period is scored once)")
+        return []
+    args = ["src/models/final_test.py", "--source", "paid"]
+    if (ROOT / FINAL_RESULTS).exists():
+        args.append("--force")
+    return [(name, args)]
 
 
 def run(name, args):

@@ -19,10 +19,17 @@ Both produce files with the same columns.
    python src/build_all.py --source paid --import-from D:/Forex_11_pairs --signals
    ```
 
-   This copies only the daily and hourly files of our 3 pairs (29 MB) into
+   This copies the daily and hourly files of our 3 traded pairs and the daily
+   files of the 8 other pairs (model inputs only) into
    `data/paid/raw/` and builds everything into `data/paid/clean/`.
 3. Afterwards `python src/build_all.py --source paid --signals` rebuilds
    without the stick.
+
+**No stick?** Ask Mahmoud for `paid_raw.zip` (the `data/paid/raw`
+folder) through a private channel (Teams, OneDrive or a direct message,
+never GitHub or a public link). Unzip it so the files land in
+`data/paid/raw/`, then run step 3. `*.zip` is in `.gitignore`; keep it
+that way.
 
 Never commit anything under `data/paid/`, or `predictions/*_paid.csv` /
 `reports/*_paid.csv`: they are in `.gitignore` because the licence (team
@@ -75,4 +82,4 @@ give slightly different numbers because Yahoo revises its history.
 ## If the licence allows sharing later
 
 Remove the paid lines from `.gitignore` and commit `data/paid/raw/`. Until then
-the USB stick is the only copy for the team.
+the USB stick and the privately shared zip are the only copies for the team.

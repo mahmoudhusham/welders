@@ -56,8 +56,11 @@ def run(path, day=None, out=sys.stdout):
         return 0
     print(f"\nOrders for the close of {day} (held until the next close):", file=out)
     for row in today.itertuples():
+        extra = ""
+        if "expected_move" in today.columns:
+            extra = f"  exp. move {row.expected_move:.2%}  cost {row.cost:.3%}"
         print(f"  {row.pair}  {row.signal:<4}  -> {ACTION[row.signal]}   "
-              f"prob_up {row.prob_up:.3f}  regime {row.regime}", file=out)
+              f"prob_up {row.prob_up:.3f}  regime {row.regime}{extra}", file=out)
     return 0
 
 

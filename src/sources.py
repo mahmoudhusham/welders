@@ -20,6 +20,8 @@ SOURCES = {
         "close_tz": "Europe/London",
         "close_hour": 0,
         "predictions": "predictions/predictions_v2.csv",
+        # v1 = ADX with previous-day high/low: Yahoo's same-day high/low leak.
+        "regimes": "regimes_v1.csv",
         "signals": "signals",
         "reports": "reports/validation_v2",
     },
@@ -30,6 +32,8 @@ SOURCES = {
         "close_tz": "America/New_York",
         "close_hour": 17,
         "predictions": "predictions/predictions_v2_paid.csv",
+        # v0 is fine here (bars end at the close) and the frozen model was built on it.
+        "regimes": "regimes_v0.csv",
         "signals": "data/paid/signals",
         "reports": "data/paid/reports",
     },

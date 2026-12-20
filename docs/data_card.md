@@ -67,9 +67,19 @@ Events (`src/fetch_calendar.py`): 13 unscheduled emergency meetings removed;
 - NFP dates moved by US government shutdowns (Oct 2013, autumn 2025) are not
   corrected.
 - Bank of Japan 2003-2005 may include a few extra meetings.
-- The paid stick has more pairs (11 daily, 7 hourly) than we use.
-- Predictions, and so signals, exist only for 2020-2022 until Khatab freezes
-  the model and runs the test period (2023 on) once.
+- Traded pairs stay EURUSD, GBPUSD, USDJPY. The 8 other pairs on the stick
+  (AUDUSD, NZDUSD, USDCAD, USDCHF, EURGBP, EURCHF, EURJPY, GBPJPY) are used
+  only as model inputs (`prices_extra.parquet` -> `features_pairs_v3.parquet`),
+  daily bars only, 2005-01-03 to 2026-11-17. They close at the same moment as
+  the traded pairs (17:00 New York, checked by a test).
+- The shared cleaning rules drop 10 real shock days from the extra pairs
+  (2008 crisis days, the Swiss franc unpeg on 2015-01-15, the Brexit vote on
+  2016-06-24): the spike and range limits were tuned for the 3 majors. The
+  next day's return then spans two days. Small effect, inputs only.
+- Final signals (paid) cover the test period 2023-01-02 to 2026-11-16 from
+  Khatab's frozen model v3.0, which gives every day the same probability
+  (0.510), so they are all HOLD. The yfinance signals cover 2020-2022 only.
+- No saved model file: a day after 2026-11-16 needs the frozen model rerun.
 
 ## 5. Output files
 
@@ -78,8 +88,10 @@ Events (`src/fetch_calendar.py`): 13 unscheduled emergency meetings removed;
 | prices, prices_hourly | clean scripts | `data/clean/` | `data/paid/clean/` |
 | events.csv | `src/events.py` | `data/clean/` | `data/paid/clean/` |
 | features_v1, features_v2, features_hourly_v2 | feature scripts | `data/clean/` | `data/paid/clean/` |
-| regimes_v0.csv | Kur's `src/regime/rule_based.py` | `data/clean/` | `data/paid/clean/` |
+| regimes_v0.csv | Kur's `src/regime/rule_based.py` | `data/clean/` | `data/paid/clean/` (used by the paid build and the frozen model) |
+| regimes_v1.csv | same, `--lag-high-low`: ADX of day D-1 | `data/clean/` (used by the yfinance build) | `data/paid/clean/` |
 | predictions_v2 | Khatab's `src/models/walk_forward.py` | `predictions/predictions_v2.csv` | `predictions/predictions_v2_paid.csv` |
+| predictions_final | Khatab's `src/models/final_test.py` (run once) | none | `predictions/predictions_final_paid.csv` |
 | signals.csv / .json | `src/signals.py` | `signals/` | `data/paid/signals/` |
 
 Column meanings: `reports/data_dictionary.md`. Signal format:

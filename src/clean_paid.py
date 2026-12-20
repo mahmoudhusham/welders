@@ -3,7 +3,9 @@
     python src/clean_paid.py
 
 Writes prices.parquet and prices_hourly.parquet in the SAME format as the
-yfinance files, so every later step works unchanged.
+yfinance files, so every later step works unchanged, and prices_extra.parquet:
+daily bars of the 8 other pairs on the stick, used only as model inputs
+(src/features_pairs.py). All 11 pairs close at the same moment, 17:00 New York.
 
 What the raw files look like (Finnhub, OANDA quotes):
   timestamp, datetime_utc, open, high, low, close, volume
@@ -24,6 +26,9 @@ RAW = "data/paid/raw"
 OUT = "data/paid/clean"
 FIRST_GOOD_YEAR = 2005
 CLOSE_TZ, CLOSE_HOUR = "America/New_York", 17
+# Not traded: their moves are inputs for the 3 traded pairs (team decision 1 keeps
+# signals on EURUSD, GBPUSD, USDJPY).
+EXTRA_PAIRS = ["AUDUSD", "NZDUSD", "USDCAD", "USDCHF", "EURGBP", "EURCHF", "EURJPY", "GBPJPY"]
 
 
 def read_files(pair, res, folder=RAW):
@@ -49,10 +54,10 @@ def bar_close_utc(dates):
     return (dates + pd.Timedelta(hours=CLOSE_HOUR)).dt.tz_localize(CLOSE_TZ).dt.tz_convert("UTC")
 
 
-def load_paid_daily(folder=RAW):
+def load_paid_daily(folder=RAW, pairs=PAIRS):
     """All daily bars in the shared format, with dates mapped. Not cleaned."""
     parts = []
-    for pair in PAIRS:
+    for pair in pairs:
         df = read_files(pair, "1d", folder)
         df["date"] = trading_date(df["bar_start"])
         parts.append(df[["date", "pair"] + PRICE_COLS + ["volume", "bar_start"]])
@@ -72,8 +77,10 @@ def prepare_daily(daily, hourly):
                   f"before {FIRST_GOOD_YEAR} (filler bars)")
     d = drop_rows(d, d["high"] == d["low"], "flat bar (no trading)")
     # A bar is complete only if the download went past its close.
+    # Pairs without hourly files (the extra pairs) use the latest hourly bar of any pair.
     last_hour_end = hourly.groupby("pair")["bar_start"].max() + pd.Timedelta(hours=1)
-    unfinished = bar_close_utc(d["date"]) > d["pair"].map(last_hour_end)
+    cutoff = d["pair"].map(last_hour_end).fillna(last_hour_end.max())
+    unfinished = bar_close_utc(d["date"]) > cutoff
     d = drop_rows(d, unfinished.to_numpy(), "unfinished last day")
     return d[["date", "pair"] + PRICE_COLS]
 
@@ -93,6 +100,12 @@ if __name__ == "__main__":
     daily.to_parquet(f"{OUT}/prices.parquet", index=False)
     print("clean rows:", len(daily))
     print(daily.groupby("pair")["date"].agg(["min", "max", "count"]))
+
+    print("\n=== daily, extra pairs (model inputs only)")
+    extra = clean_daily(prepare_daily(load_paid_daily(pairs=EXTRA_PAIRS), hourly_raw))
+    extra.to_parquet(f"{OUT}/prices_extra.parquet", index=False)
+    print("clean rows:", len(extra))
+    print(extra.groupby("pair")["date"].agg(["min", "max", "count"]))
 
     print("\n=== hourly")
     hourly, report = clean_hourly(prepare_hourly(hourly_raw))

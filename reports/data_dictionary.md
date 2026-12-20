@@ -163,12 +163,60 @@ to two years.
 
 Only hourly bars that ended by 00:00 London on day D are used.
 
+### features_v3.parquet (Sprint 3, NEW)
+
+Location: `data/clean/features_v3.parquet`. Built by `python src/features_v3.py`.
+15,597 rows, 2004-12-13 to 2026-10-29 (5,199 per pair). No missing values.
+All 31 v2 columns with identical values, plus the 14 columns below.
+**features_v2.parquet is unchanged**: Khatab's frozen v3.0 model reads every
+numeric column of v2, so new columns there would change the frozen model.
+
+Timing: closes up to D only (no high/low). Every window ends at row D.
+"Rolling z-score" = (value - mean of the last N values) / std of the last N
+values, so it compares today with the recent past, never with the whole dataset.
+
+| Column | Meaning |
+|---|---|
+| `close_z_20`, `close_z_60` | Rolling z-score of the close over 20 / 60 days. |
+| `ret_1d_z_60` | Rolling z-score of the 1-day return over 60 days. |
+| `ret_5d_z_60` | Rolling z-score of the 5-day return over 60 days. |
+| `vol_20_z_250` | Rolling z-score of 20-day volatility over 250 days (calm or stormy year?). |
+| `ma_5_20_cross`, `ma_20_50_cross`, `ma_50_200_cross` | fast average / slow average - 1. |
+| `dist_high_250`, `dist_low_250` | close / highest (lowest) close of the last 250 days - 1. |
+| `usd_strength_5d` | Sum of `usd_strength_1d` over 5 days. |
+| `usd_strength_z_60` | Rolling z-score of `usd_strength_1d` over 60 days. |
+| `month` | 1 ... 12. |
+| `month_end` | 1 if the next weekday is in a new month. |
+
+Dropped rows: v2's, plus about 270 more per pair (the 250-day windows).
+First check on 2020-2022 (walk-forward, before the test years): no clear gain.
+Yahoo logistic AUC 0.503 -> 0.515, paid 0.480 -> 0.482, both inside noise
+(`reports/walk_forward_results_v3.csv`).
+
 
 ## Paid data files (Sprint 2, not in git)
 
 `data/paid/clean/` holds the same files with the **same columns**:
 `prices.parquet`, `prices_hourly.parquet`, `events.csv`, `features_v1.parquet`,
-`features_v2.parquet`, `features_hourly_v2.parquet`, `regimes_v0.csv`.
+`features_v2.parquet`, `features_hourly_v2.parquet`, `features_v3.parquet`,
+`regimes_v0.csv`, `regimes_v1.csv`. Two files exist for the paid data only:
+
+- `prices_extra.parquet`: date, pair, open, high, low, close for the 8 other
+  pairs on the stick (AUDUSD, NZDUSD, USDCAD, USDCHF, EURGBP, EURCHF, EURJPY,
+  GBPJPY), cleaned like prices.parquet. Model inputs only, never traded.
+- `features_pairs_v3.parquet` (`src/features_pairs.py`): date, pair and 20
+  columns describing the whole market on day D (same values for all 3 traded
+  pairs). Join on (date, pair) like the hourly file.
+
+| Column | Meaning |
+|---|---|
+| `ret_1d_<pair>` (8) | Same-day return of each extra pair; 0 if it has no bar that day. |
+| `ret_5d_<pair>` (8) | Sum of the last 5 daily returns. |
+| `usd_broad_1d`, `usd_broad_5d` | Dollar index over 7 dollar pairs (1 day, 5 days). |
+| `jpy_cross_1d` | Mean of EURJPY and GBPJPY returns (risk on / off). |
+| `fx_dispersion_1d` | Standard deviation of the 11 pairs' returns today. |
+
+First check on 2020-2022: no gain (logistic AUC 0.480 -> 0.479 with v2).
 Build with `python src/build_all.py --source paid`.
 
 Differences from the yfinance files:
