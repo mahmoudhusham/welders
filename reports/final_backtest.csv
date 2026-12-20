@@ -1,0 +1,13 @@
+strategy,pair,total_return,sharpe,max_drawdown,win_rate,n_trades
+final signals,EURUSD,0.0,,0.0,,0.0
+final signals,GBPUSD,0.0,,0.0,,0.0
+final signals,USDJPY,0.0,,0.0,,0.0
+final signals,ALL,0.0,,0.0,,0.0
+buy and hold,EURUSD,0.0318,0.1489,-0.0886,1.0,1.0
+buy and hold,GBPUSD,0.0966,0.3637,-0.0929,1.0,1.0
+buy and hold,USDJPY,0.2202,0.5725,-0.1305,1.0,1.0
+buy and hold,ALL,0.1241,0.7915,-0.047,1.0,3.0
+random signals,EURUSD,-0.1765,-0.8587,-0.2033,0.4759,456.0
+random signals,GBPUSD,-0.0946,-0.4118,-0.1715,0.4671,456.0
+random signals,USDJPY,0.1211,0.4045,-0.1164,0.5367,436.0
+random signals,ALL,-0.0531,-0.3325,-0.1108,0.4926,1348.0

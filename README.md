@@ -148,5 +148,9 @@ once with the frozen model.
   frozen logistic regression v3.0 scored once on 2023-01-02 to 2026-11-16 on
   paid data. No edge: the calibrated model gives the same probability every day,
   so all final signals are HOLD.
-- Open: schema sign-off, paid data licence, Kur's Sprint 2 parts (news trial,
-  regime v1, costs and thresholds, RL note).
+- Kur's Sprint 2 and 3 parts: drafted by Mahmoud's side, waiting for Kur's
+  review. News trial (`reports/news_coverage_report.md`), clustering regimes v2,
+  thresholds, final backtest and robustness (`reports/backtest_report.md`), RL
+  note (`docs/rl_note.md`). All recommendations are "keep what we have": no
+  sentiment, no RL, ADX regimes, 0.55 / 0.45.
+- Open: Kur's review of those drafts, schema sign-off, paid data licence.

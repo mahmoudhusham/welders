@@ -30,6 +30,14 @@ the paid build keeps v0 (paid bars end at the close, and the frozen v3.0 model
 was built on v0). Effect is small because ADX smooths over ~14 days: the label
 changes on 3.4% of Yahoo days. A data-driven detector (below) would be `regimes_v2.csv`.
 
+**`regimes_v2.csv` (added by Mahmoud's side, Kur to confirm):** data-driven, see
+`src/regime/cluster.py`. A Gaussian mixture splits the days into two groups from
+two close-only numbers: the 20-day efficiency ratio (net move / total movement)
+and the slope of the 20-day average divided by volatility. Fitted on days up to
+2019-12-31 only. Here `trend_strength` is the probability of TRENDING x 100, not
+ADX. **Not adopted:** it predicts trend continuation no better than ADX and
+changes label three times as often (`reports/backtest_report.md`).
+
 ## Alternatives we will compare in Sprint 2
 
 - Moving-average slope (for example 50-day average, change over 10 days, divided by ATR): trending if the slope is large.

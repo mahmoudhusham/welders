@@ -54,16 +54,22 @@ def signal_steps(source):
         ("regimes v1, lagged H/L  -> regimes_v1.csv",
          ["-m", "src.regime.rule_based", "--prices", f"{clean}/prices.parquet",
           "--lag-high-low", "--out", f"{clean}/regimes_v1.csv"]),
+        ("regimes v2, clustering  -> regimes_v2.csv",
+         ["-m", "src.regime.cluster", "--source", source]),
         ("direction predictions   -> " + Path(cfg["predictions"]).name, walk),
     ]
     signals = ["src/signals.py", "--source", source, "--vol-filter", "--regimes", regimes]
     if source == "paid":
         steps += final_model_steps()
         signals += ["--predictions", FINAL_PREDICTIONS]
-    return steps + [
+    steps += [
         ("signal generator        -> signals.csv / signals.json", signals),
         ("mock bot reads the file", ["src/mock_bot.py", f"{cfg['signals']}/signals.json"]),
     ]
+    if source == "paid":   # the final signals exist for the paid data only
+        steps.append(("final backtest          -> final_backtest.csv, robustness.csv",
+                      ["-m", "src.backtest.analysis", "final"]))
+    return steps
 
 
 # The frozen direction model, scored once on the test period (2023 on, paid data only).

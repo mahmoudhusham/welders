@@ -100,11 +100,11 @@ day before a scheduled rate decision for either currency into HOLD (question 4).
 
 | # | Question | Who |
 |---|---|---|
-| 1 | Final BUY/SELL thresholds | Kur |
+| 1 | Final BUY/SELL thresholds. Drafted answer: keep 0.55 / 0.45 (`reports/backtest_report.md`), Kur to confirm | Kur |
 | 2 | Which predictions file and model version feeds the final file | Khatab |
-| 3 | Regime version: v1 (ADX with previous-day high/low) is now used for yfinance, v0 for paid. Kur to confirm | Kur |
-| 4 | Should an event flag (for example "rate decision tomorrow") force HOLD? | all |
-| 5 | Is `sentiment` added (news go/no-go) | Kur |
+| 3 | Regime version: v1 (ADX with previous-day high/low) is now used for yfinance, v0 for paid. v2 (clustering) was tested and is not recommended. Kur to confirm | Kur |
+| 4 | Should an event flag (for example "rate decision tomorrow") force HOLD? Drafted answer: no, too few event trades to show a benefit | all |
+| 5 | Is `sentiment` added (news go/no-go)? Drafted answer: no (`reports/news_coverage_report.md`) | Kur |
 | 6 | One file per run, or one growing file | all |
 | 7 | Keep the volatility filter and its two columns? Use a real spread instead of the fixed table? | Kur |
 
