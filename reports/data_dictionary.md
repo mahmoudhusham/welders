@@ -168,7 +168,7 @@ Only hourly bars that ended by 00:00 London on day D are used.
 Location: `data/clean/features_v3.parquet`. Built by `python src/features_v3.py`.
 15,597 rows, 2004-12-13 to 2026-10-29 (5,199 per pair). No missing values.
 All 31 v2 columns with identical values, plus the 14 columns below.
-**features_v2.parquet is unchanged**: Khatab's frozen v3.0 model reads every
+**features_v2.parquet is unchanged**: the frozen v3.0 direction model reads every
 numeric column of v2, so new columns there would change the frozen model.
 
 Timing: closes up to D only (no high/low). Every window ends at row D.
@@ -239,6 +239,6 @@ Location: `signals/` (yfinance) and `data/paid/signals/` (paid). Built by
 | `date` | Day the signal is made, at that day's close (`YYYY-MM-DD`). |
 | `pair` | `EURUSD`, `GBPUSD` or `USDJPY`. |
 | `signal` | `BUY` if prob_up >= 0.55 and TRENDING, `SELL` if prob_up <= 0.45 and TRENDING, else `HOLD`. |
-| `prob_up` | Khatab's calibrated probability that the next close is higher. |
+| `prob_up` | The direction model's calibrated probability that the next close is higher. |
 | `regime` | Kur's regime on that date (`TRENDING` / `RANGING`). |
 | `model_version` | Model that produced `prob_up`. |

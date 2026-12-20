@@ -59,15 +59,20 @@ Run the steps in this order: each one reads files made by earlier steps.
 | 0    | `python src/build_all.py --signals`                                                                  | Mahmoud | **everything**: data, regimes, predictions, signals file, mock bot check. With `--source paid` the signals come from the frozen model (2023 on) |
 | 1    | `python src/build_all.py`                                                                            | Mahmoud | all data: prices, hourly prices, events, features v1, v2 and v3, validation tables                                                          |
 | 1b   | `python src/signals.py` then `python src/mock_bot.py`                                                | Mahmoud | `signals/signals.csv`, `signals/signals.json`; the bot prints its orders                                                                |
-| 2    | `python src/models/direction.py`                                                                     | Khatab  | `predictions/predictions_v1.csv`, `reports/validation_table.csv`                                                                        |
-| 2b   | `python src/models/walk_forward.py --regimes data/clean/regimes_v1.csv`                              | Khatab  | `predictions/predictions_v2.csv`, `reports/walk_forward_results.csv`                                                                    |
-| 2c   | `python src/models/ablation.py --model logistic_regression --regimes data/clean/regimes_v0.csv`      | Khatab  | `reports/ablation_logistic_regression.csv`                                                                                              |
-| 2d   | `python src/models/zero_shot.py`                                                                     | Khatab  | `reports/zero_shot_results.csv` (needs `requirements-deep.txt`, downloads the model once)                                               |
-| 2e   | `python src/models/final_test.py --source paid`                                                      | Khatab  | frozen model, run once on 2023+: `predictions/predictions_final_paid.csv`, `reports/final_test_results_paid.csv` (refuses a second run) |
+| 2    | `python src/models/direction.py --log`                                                                | Khatab  | `predictions/predictions_v1.csv`, `reports/validation_table.csv`                                                                        |
+| 2b   | `python src/models/walk_forward.py --regimes data/clean/regimes_v1.csv --log`                         | Khatab  | `predictions/predictions_v2.csv`, `reports/walk_forward_results.csv`                                                                    |
+| 2c   | `python src/models/ablation.py --model logistic_regression --regimes data/clean/regimes_v0.csv --log` | Khatab  | `reports/ablation_logistic_regression.csv`                                                                                              |
+| 2d   | `python src/models/zero_shot.py --log`                                                                | Khatab  | `reports/zero_shot_results.csv` (needs `requirements-deep.txt`, downloads the model once)                                               |
+| 2e   | `python src/models/final_test.py --source paid`                                                      | Khatab  | frozen model, run once on 2023+: `predictions/predictions_final_paid.csv`, `reports/final_test_results_paid.csv`, the model file `data/paid/models/direction_v3.0.joblib` (refuses a second run) |
+| 2f   | `python src/models/predict.py --source paid`                                                         | Khatab  | prints `prob_up` for the latest day from the saved model; `--all --out file.csv` for every day |
 | 3    | `python -m src.regime.rule_based` (add `--lag-high-low --out data/clean/regimes_v1.csv` for v1)      | Kur     | `data/clean/regimes_v0.csv`; v1 = previous-day high/low, used for yfinance (v0 stays for the paid data and the frozen model)          |
 | 4    | `python -m src.backtest.run --regimes data/clean/regimes_v1.csv --start 2020-01-01 --end 2022-12-31` | Kur     | `reports/backtest_results.csv`, `reports/figures/equity_curves.png`                                                                     |
 | 5    | `python -m src.regime.plot_regime --pair EURUSD`                                                     | Kur     | `reports/figures/regime_EURUSD.png`                                                                                                     |
 | -    | `python -m pytest`                                                                                   | all     | runs all tests                                                                                                                          |
+
+The model scripts only add to `reports/experiment_log.csv` and save their
+result tables when run with `--log`, so `build_all.py` leaves the committed
+reports unchanged.
 
 Always backtest with `--start 2020-01-01`: earlier predictions are on the
 model's own training data and look better than they are.

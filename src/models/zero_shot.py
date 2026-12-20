@@ -21,7 +21,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from direction import LABEL, TRAIN_END, VAL_END, log_experiment
+from direction import (LABEL, TRAIN_END, VAL_END, add_log_arg, log_experiment,
+                       save_report, set_logging)
 import walk_forward as wf
 
 MODEL_NAME = "amazon/chronos-bolt-small"
@@ -113,9 +114,8 @@ def main(features_path, train_end, val_end, return_col, context, model_name,
     print(table.to_string())
     print("prob_up spread:", preds["prob_up"].describe().round(4).to_dict())
 
-    wf.REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     wf.PRED_DIR.mkdir(parents=True, exist_ok=True)
-    table.to_csv(wf.REPORTS_DIR / f"zero_shot_results{suffix}.csv")
+    save_report(table, wf.REPORTS_DIR / f"zero_shot_results{suffix}.csv")
     out = preds[["date", "pair", "prob_up"]].copy()
     out["date"] = out["date"].dt.strftime("%Y-%m-%d")
     out.round(4).to_csv(wf.PRED_DIR / f"zero_shot_predictions{suffix}.csv", index=False)
@@ -137,6 +137,7 @@ if __name__ == "__main__":
     ap.add_argument("--context", type=int, default=256)
     ap.add_argument("--model", default=MODEL_NAME)
     ap.add_argument("--label", default="")
-    a = ap.parse_args()
+    a = add_log_arg(ap).parse_args()
+    set_logging(a.log)
     main(Path(a.features), a.train_end, a.val_end, a.return_col, a.context,
          a.model, a.label)
