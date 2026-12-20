@@ -63,6 +63,7 @@ Run the steps in this order: each one reads files made by earlier steps.
 | 2b | `python src/models/walk_forward.py --regimes data/clean/regimes_v0.csv` | Khatab | `predictions/predictions_v2.csv`, `reports/walk_forward_results.csv` |
 | 2c | `python src/models/ablation.py --model logistic_regression --regimes data/clean/regimes_v0.csv` | Khatab | `reports/ablation_logistic_regression.csv` |
 | 2d | `python src/models/zero_shot.py` | Khatab | `reports/zero_shot_results.csv` (needs `requirements-deep.txt`, downloads the model once) |
+| 2e | `python src/models/final_test.py --source paid` | Khatab | frozen model, run once on 2023+: `predictions/predictions_final_paid.csv`, `reports/final_test_results_paid.csv` (refuses a second run) |
 | 3 | `python -m src.regime.rule_based` | Kur | `data/clean/regimes_v0.csv` |
 | 4 | `python -m src.backtest.run --regimes data/clean/regimes_v0.csv --start 2020-01-01 --end 2022-12-31` | Kur | `reports/backtest_results.csv`, `reports/figures/equity_curves.png` |
 | 5 | `python -m src.regime.plot_regime --pair EURUSD` | Kur | `reports/figures/regime_EURUSD.png` |
@@ -95,12 +96,13 @@ features = pd.read_parquet("data/clean/features_v2.parquet")
 Column meanings are in `reports/data_dictionary.md`. Known data problems are
 in `reports/data_quality_report.md`, `reports/data_validation_v2.md` (yfinance)
 and `reports/data_validation_paid.md` (paid). The model results are in
-`reports/direction_report.md` (Sprint 1) and `reports/direction_report_sprint2.md`
-(Sprint 2), the model shortlist in `reports/model_shortlist.md`, and the regime
+`reports/direction_report.md` (Sprint 1), `reports/direction_report_sprint2.md`
+(Sprint 2) and `reports/direction_report_sprint3.md` (Sprint 3), the model shortlist in `reports/model_shortlist.md`, and the regime
 rule in `docs/regime_definition.md`.
 
 The walk-forward scripts only read data up to 2022-12-31. The test period
-(2023-01-01 onward) stays untouched until the final run in Sprint 3.
+(2023-01-01 onward) is read only by `src/models/final_test.py`, which scores it
+once with the frozen model.
 
 ## Status
 
@@ -114,5 +116,10 @@ The walk-forward scripts only read data up to 2022-12-31. The test period
   from raw prices to the signals file, data card. Waiting for Khatab's frozen
   model on the test period and Kur's final thresholds; until then the signals
   use `predictions_v2` (2020-2022) and the starting rule 0.55 / 0.45 + TRENDING.
+- Sprint 3 models (Khatab): paid-data rerun and hourly ablation (no change),
+  frozen logistic regression v3.0 scored once on 2023-01-02 to 2026-11-16 on
+  paid data. No edge: the calibrated model gives the same probability every day,
+  so all signals are HOLD. Run `signals.py --source paid --predictions
+  predictions/predictions_final_paid.csv` for the final signals file.
 - Open: schema sign-off, paid data licence, Kur's Sprint 2 parts (news trial,
   regime v1, costs and thresholds, RL note).
