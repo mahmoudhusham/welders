@@ -1,6 +1,6 @@
 # Direction model report - Sprint 3
 
-Owner: Khatab. Input: the paid data built by `python src/build_all.py --source paid --signals`
+Input: the paid data built by `python src/build_all.py --source paid --signals`
 (`data/paid/clean/features_v2.parquet`, `regimes_v0.csv` and `features_hourly_v2.parquet`,
 16,443 rows from 2005-10-07 to 2026-11-16). Every number below is printed by the
 scripts in `src/models/`. The paid result files themselves stay out of git, as

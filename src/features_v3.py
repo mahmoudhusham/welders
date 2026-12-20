@@ -1,6 +1,6 @@
 """Features v3: features v2 + rolling z-scores, trend crosses, vol regime, calendar.
 
-features_v2.parquet stays exactly as it was, because Khatab's frozen v3.0 model
+features_v2.parquet stays exactly as it was, because the frozen v3.0 direction model
 reads every numeric column of it. v3 is a NEW file with all v2 columns plus the
 columns in NEW_COLS, for models trained after the final test.
 

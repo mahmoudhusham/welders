@@ -54,7 +54,7 @@ def signal_steps(source):
         ("regimes v1, lagged H/L  -> regimes_v1.csv",
          ["-m", "src.regime.rule_based", "--prices", f"{clean}/prices.parquet",
           "--lag-high-low", "--out", f"{clean}/regimes_v1.csv"]),
-        ("predictions (Khatab)    -> " + Path(cfg["predictions"]).name, walk),
+        ("direction predictions   -> " + Path(cfg["predictions"]).name, walk),
     ]
     signals = ["src/signals.py", "--source", source, "--vol-filter", "--regimes", regimes]
     if source == "paid":
@@ -66,7 +66,7 @@ def signal_steps(source):
     ]
 
 
-# Khatab's frozen model, scored once on the test period (2023 on, paid data only).
+# The frozen direction model, scored once on the test period (2023 on, paid data only).
 FINAL_PREDICTIONS = "predictions/predictions_final_paid.csv"
 FINAL_RESULTS = "reports/final_test_results_paid.csv"
 
@@ -79,7 +79,7 @@ def final_model_steps():
     reuse them; results here but predictions missing -> reproduce the SAME
     frozen run (--force, nothing is changed or tuned); neither -> first run.
     """
-    name = "final model (Khatab)    -> " + Path(FINAL_PREDICTIONS).name
+    name = "final direction model   -> " + Path(FINAL_PREDICTIONS).name
     if (ROOT / FINAL_PREDICTIONS).exists():
         print(f"skip    {name}  (already made; the test period is scored once)")
         return []
