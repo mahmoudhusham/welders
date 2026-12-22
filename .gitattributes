@@ -1,0 +1,6 @@
+# Never change line endings inside these files
+*.pdf binary
+*.png binary
+*.parquet binary
+*.joblib binary
+*.pptx binary
