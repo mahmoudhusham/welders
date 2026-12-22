@@ -33,3 +33,12 @@ reports/*_paid.csv
 
 # Shared privately, never commit
 *.zip
+
+# Anything built from the paid data, wherever it is written
+**/paid/
+*_paid.csv
+*_paid.parquet
+*_paid.json
+*_paid.png
+*_paid.joblib
+models/*.joblib

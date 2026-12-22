@@ -7,6 +7,8 @@ file that a trading bot could read.
 
 Educational only. Nothing here places trades.
 
+Project report (results and how everything fits together): `REPORT.pdf`.
+
 ## Pipeline
 
 ```
@@ -25,8 +27,8 @@ paid or yfinance prices -> clean + features + event flags -> direction model --\
 Requires Python 3.12.
 
 ```powershell
-git clone https://github.com/mahmoudhusham/ai-application
-cd ai-application
+git clone https://github.com/mahmoudhusham/welders
+cd welders
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
